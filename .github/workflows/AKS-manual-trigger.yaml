@@ -1,0 +1,143 @@
+name: Colonial CI/CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Choose the environment'
+        required: true
+        default: 'TZ-UAT'
+        type: choice
+        options:
+          - QA
+          - Production
+          - TZ-UAT
+          - Tranzact
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+  AKS_RESOURCE_GROUP: ${{ vars.AKS_RESOURCE_GROUP }}
+  AKS_CLUSTER_NAME: ${{ vars.AKS_CLUSTER_NAME }}
+  NAMESPACE: ${{ vars.NAMESPACE }}
+  VERSION: v${{ github.run_number }}
+
+jobs:
+  build-and-push:
+    if: |
+      (github.ref == 'refs/heads/UAT' && github.event.inputs.environment == 'QA') ||
+      (github.ref == 'refs/heads/main' && github.event.inputs.environment == 'Production') ||
+      (github.ref == 'refs/heads/TZ-UAT' && github.event.inputs.environment == 'TZ-UAT') ||
+      (github.ref == 'refs/heads/imported_cold_transfer' && github.event.inputs.environment == 'Tranzact')
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        run: |
+          echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" \
+            --password-stdin
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --build-arg OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }} \
+            -t $REGISTRY/$IMAGE_NAME:${VERSION} .
+
+      - name: Push Docker image
+        run: |
+          docker push $REGISTRY/$IMAGE_NAME:${VERSION}
+
+  deploy:
+    if: |
+      (github.ref == 'refs/heads/UAT' && github.event.inputs.environment == 'QA') ||
+      (github.ref == 'refs/heads/main' && github.event.inputs.environment == 'Production') ||
+      (github.ref == 'refs/heads/TZ-UAT' && github.event.inputs.environment == 'TZ-UAT') ||
+      (github.ref == 'refs/heads/imported_cold_transfer' && github.event.inputs.environment == 'Tranzact')
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+    needs: build-and-push
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials \
+            --resource-group $AKS_RESOURCE_GROUP \
+            --name $AKS_CLUSTER_NAME \
+            --overwrite-existing
+
+      # ---------------------------
+      # Render Colonial Secrets
+      # ---------------------------
+      - name: Render Colonial Secrets
+        run: |
+          envsubst < manifest/colonial-secrets.template.yaml > manifest/colonial-secrets.yaml
+        env:
+          AGENTPERFORMANCE_AI_API_BASE_URL: ${{ secrets.AGENTPERFORMANCE_AI_API_BASE_URL }}
+          AGENTPERFORMANCE_AI_PROMPT: ${{ secrets.AGENTPERFORMANCE_AI_PROMPT }}
+          AGENTPERFORMANCE_AI_TENANT: ${{ secrets.AGENTPERFORMANCE_AI_TENANT }}
+
+          AZURE_LANGUAGE_ENDPOINT: ${{ secrets.AZURE_LANGUAGE_ENDPOINT }}
+          AZURE_LANGUAGE_KEY: ${{ secrets.AZURE_LANGUAGE_KEY }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_DEPLOYMENT_NAME: ${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }}
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+
+          DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
+
+          ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
+
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET }}
+          LIVEKIT_SIP_OUTBOUND_TRUNK: ${{ secrets.LIVEKIT_SIP_OUTBOUND_TRUNK }}
+          LIVEKIT_SUPERVISOR_PHONE_NUMBER: ${{ secrets.LIVEKIT_SUPERVISOR_PHONE_NUMBER }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_VERSION: ${{ secrets.OPENAI_API_VERSION }}
+
+          SILENCE_THRESHOLD: ${{ secrets.SILENCE_THRESHOLD }}
+          WORKING_HOURS_START: ${{ secrets.WORKING_HOURS_START }}
+          WORKING_HOURS_END: ${{ secrets.WORKING_HOURS_END }}
+          WORKING_TIMEZONE: ${{ secrets.WORKING_TIMEZONE }}
+
+          COLD_TRANSFER_NUMBER: ${{ secrets.COLD_TRANSFER_NUMBER }}
+          AGENT_ANSWER_TIMEOUT: ${{ secrets.AGENT_ANSWER_TIMEOUT }}
+
+      # ---------------------------
+      # Update Image Tag
+      # ---------------------------
+      - name: Update image tag in Colonial deployment
+        run: |
+          sed -i "s|image:.*|image: $REGISTRY/$IMAGE_NAME:${VERSION}|g" manifest/colonial.yaml
+
+      # ---------------------------
+      # Deploy to AKS
+      # ---------------------------
+      - name: Apply Kubernetes manifests
+        run: |
+          kubectl apply -n $NAMESPACE -f manifest/colonial-secrets.yaml
+          kubectl apply -n $NAMESPACE -f manifest/colonial.yaml
+          kubectl apply -n $NAMESPACE -f manifest/colonial-hpa.yaml
+
+      - name: Restart Colonial deployment
+        run: |
+          kubectl rollout restart deployment/colonial-bot -n $NAMESPACE
+
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/colonial-bot -n $NAMESPACE

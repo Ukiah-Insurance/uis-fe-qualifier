@@ -1,0 +1,1 @@
+COURTESY_CLOSE_MESSAGE = "{name},Unfortunately, it does not look like I will be able to assist you today. If you have questions at a later time, please call me back at 877-316-1070 and I will be happy to assist you. Thanks for speaking with me. Have a great day."

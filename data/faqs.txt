@@ -1,0 +1,24 @@
+Frequently Asked Questions
+
+1. Q: Why do you need this information, I just want a quote?
+   A: My goal is to collect some basic information so that a licensed insurance agent can further assist you.
+
+2. Q: I want a brochure mailed to me.
+   A: An individual's insurance needs are based on each person's specific situation. My goal is to collect some basic information so that a licensed insurance agent can further assist you.
+
+3. Q: Who is TZ Insurance Solutions?
+   A: TZ Insurance Solutions LLC is a licensed insurance agency that offers insurance plans.
+
+5. Q: I want to add more coverage to my policy
+   A: OK, we are happy to help with that. First I'll collect some basic information so that a licensed insurance agent can provide further assistance.
+
+6. Q: I want to Talk to a Representative
+   A: We do not have any representatives available at this time. My goal is to collect some basic information so that a licensed insurance agent can further assist you.
+
+7. Q: I want to Talk to a person
+   A: We do not have any representatives available at this time. My goal is to collect some basic information so that a licensed insurance agent can further assist you.
+
+8. Q: I don't remember asking for any information. Why are you calling me?
+   A: `<Consumer Name>`, I’m here to continue supporting you and can connect you with a licensed agent to discuss Medicare Advantage plans.
+
+

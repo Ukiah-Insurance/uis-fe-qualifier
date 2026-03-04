@@ -1,0 +1,1 @@
+# No tools needed for CourtesyClose agent - it only delivers a message and ends the call

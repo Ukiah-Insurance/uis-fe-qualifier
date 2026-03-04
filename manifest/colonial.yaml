@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colonial-bot
+  labels:
+    app: colonial-bot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: colonial-bot
+  template:
+    metadata:
+      labels:
+        app: colonial-bot
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 1
+              preference:
+                matchExpressions:
+                  - key: nodepool
+                    operator: In
+                    values:
+                      - default     # include your default or existing pool
+      containers:
+        - name: agent
+          image: ghcr.io/salesaccelerator/tranzactcolonial:v7
+          command: ["python", "qual_agent.py", "dev"]
+          envFrom:
+            - secretRef:
+                name: colonial-bot-secrets
+          resources:
+            requests:
+              cpu: "500m"   # Request 0.5 CPU
+            limits:
+              cpu: "1000m"  # Optional max CPU limit 1 CPU
+      imagePullSecrets:
+        - name: ghcr-cred

@@ -1,0 +1,1 @@
+EMAIL_REQUEST_MESSAGE = "May I please have your (or person you are looking to insure) email address?"

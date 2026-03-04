@@ -1,0 +1,19 @@
+# Claude Code temp files
+tmpclaude-*
+nul
+.claude/settings.local.json
+
+# Python cache files
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+
+# Environment variables
+.env
+.env.local
+
+# Claude Code temp files
+tmpclaude-*
+nul
+.claude/

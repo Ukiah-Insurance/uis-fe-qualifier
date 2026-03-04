@@ -1,0 +1,9 @@
+livekit-agents[openai, cartesia, elevenlabs, deepgram, silero, turn-detector,azure]>=1.2.4
+livekit-plugins-noise-cancellation
+python-dotenv>=1.0
+pgeocode
+llama-index-core
+llama-index-embeddings-openai
+llama-index-llms-openai
+phonenumbers
+pytz
